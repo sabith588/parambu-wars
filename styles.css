@@ -1,0 +1,498 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1a2e1a;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #fff;
+  touch-action: none;
+}
+
+#game-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.player-stats {
+  background: rgba(15, 25, 18, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-width: 230px;
+  backdrop-filter: blur(4px);
+}
+
+.stat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.stat-row:last-child {
+  margin-bottom: 0;
+}
+
+.stat-label {
+  font-size: 12px;
+  font-weight: 700;
+  width: 36px;
+  letter-spacing: 0.5px;
+  color: #d6f5d6;
+}
+
+.bar-track {
+  flex: 1;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.08s linear;
+}
+
+.hp-fill {
+  background: linear-gradient(90deg, #ff4d4d, #52e065);
+}
+
+.fuel-fill {
+  background: linear-gradient(90deg, #ff9900, #ffd11a);
+}
+
+.stat-value {
+  font-size: 12px;
+  font-weight: 700;
+  width: 28px;
+  text-align: right;
+}
+
+.weapon-row {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.weapon-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.weapon-ammo {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe066;
+}
+
+.hud-mini-btn {
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scoreboard {
+  background: rgba(15, 25, 18, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 10px 16px;
+  text-align: right;
+  backdrop-filter: blur(4px);
+}
+
+.score-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #ffe066;
+}
+
+.score-counts {
+  display: flex;
+  gap: 14px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #e6f2e6;
+}
+
+.weapon-pill {
+  background: rgba(15, 25, 18, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  backdrop-filter: blur(4px);
+}
+
+.hud-bottom-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.bottom-bars {
+  min-width: 280px;
+}
+
+.kill-feed {
+  position: absolute;
+  right: 16px;
+  top: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.kill-msg {
+  background: rgba(15, 25, 18, 0.78);
+  border-left: 3px solid #ffe066;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.mute-btn {
+  margin-top: 6px;
+  pointer-events: auto;
+  background: rgba(255, 224, 102, 0.2);
+  color: #ffe066;
+  border: 1px solid rgba(255, 224, 102, 0.5);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.minimap {
+  display: block;
+  margin-top: 8px;
+  margin-left: auto;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 30, 18, 0.85);
+}
+
+.controls-hint {
+  align-self: center;
+  background: rgba(15, 25, 18, 0.65);
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 12px;
+  display: flex;
+  gap: 14px;
+  color: #d8ead8;
+}
+
+/* Mobile Dual Joysticks */
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.touch-controls.hidden {
+  display: none;
+}
+
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 22px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.look-zone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 55%;
+  height: 100%;
+  pointer-events: auto;
+}
+
+.touch-action-btn {
+  position: absolute;
+  pointer-events: auto;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.fire-btn {
+  right: 28px;
+  bottom: 28px;
+  width: 92px;
+  height: 92px;
+  background: rgba(239, 68, 68, 0.88);
+  color: #fff;
+}
+
+.jet-btn {
+  right: 136px;
+  bottom: 44px;
+  width: 72px;
+  height: 72px;
+  background: rgba(255, 224, 102, 0.9);
+  color: #1a2e1a;
+  font-size: 12px;
+}
+
+.arc-btn {
+  width: 52px;
+  height: 52px;
+  background: rgba(15, 25, 18, 0.8);
+  color: #fff;
+  font-size: 18px;
+}
+
+.arc-reload { right: 118px; bottom: 128px; }
+.arc-gren { right: 56px; bottom: 146px; }
+.arc-swap { right: 14px; bottom: 132px; }
+
+.match-timer {
+  color: #fff;
+  margin-left: 8px;
+  font-size: 13px;
+}
+
+.winner-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.whatsapp-btn {
+  background: #25d366;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rotate-overlay {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 18, 12, 0.92);
+  z-index: 50;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .controls-hint {
+    display: none;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+  .rotate-overlay {
+    display: flex;
+  }
+}
+
+.joystick-zone {
+  position: absolute;
+  bottom: 24px;
+  width: 140px;
+  height: 140px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.left-zone {
+  left: 24px;
+}
+
+.right-zone {
+  right: 24px;
+}
+
+.joystick-base {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.joystick-knob {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(255, 224, 102, 0.85);
+  border: 2px solid #fff;
+  transform: translate(0px, 0px);
+}
+
+.joystick-label {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Overlay Banner */
+.overlay-banner {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 18, 12, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.overlay-banner.hidden {
+  display: none;
+}
+
+.banner-card {
+  background: #1f3324;
+  border: 3px solid #ffe066;
+  border-radius: 16px;
+  padding: 28px 36px;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.banner-card h1 {
+  font-size: 28px;
+  color: #ffe066;
+  margin-bottom: 8px;
+}
+
+.banner-card p {
+  font-size: 14px;
+  color: #d6f5d6;
+  margin-bottom: 18px;
+}
+
+#respawn-btn {
+  background: #ffe066;
+  color: #1a2e1a;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 24px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+#respawn-btn:hover,
+.menu-play-btn:hover {
+  background: #ffea94;
+}
+
+.menu-card {
+  max-width: 420px;
+}
+
+.menu-subtitle {
+  color: #ffe066;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.menu-controls {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #d6f5d6;
+  margin-bottom: 18px;
+}
+
+.menu-play-btn {
+  background: #ffe066;
+  color: #1a2e1a;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 38px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .controls-hint {
+    display: none;
+  }
+}
