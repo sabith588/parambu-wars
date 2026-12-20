@@ -16,6 +16,7 @@ const handleRespawn = () => {
 };
 
 const inputManager = new InputManager(renderer.canvas, renderer.camera, handleRespawn);
+if (inputManager.isTouch) document.body.classList.add('is-touch');
 const hud = new HudManager();
 const mp = new MultiplayerClient();
 const sound = new Sound();

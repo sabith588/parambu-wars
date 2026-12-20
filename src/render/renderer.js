@@ -23,10 +23,10 @@ export class GameRenderer {
     const aspect = window.innerWidth / window.innerHeight;
     this.camera = new THREE.PerspectiveCamera(60, aspect, 0.1, isMobile ? 280 : 320);
 
-    this.renderer = new THREE.WebGLRenderer({ ...(canvas ? { canvas } : {}), antialias: !isMobile });
+    this.renderer = new THREE.WebGLRenderer({ ...(canvas ? { canvas } : {}), antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(isMobile ? 1 : Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = !isMobile;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+    this.renderer.shadowMap.enabled = true;
     if (!canvas) {
       const container = document.getElementById('game');
       if (container) container.appendChild(this.renderer.domElement);
