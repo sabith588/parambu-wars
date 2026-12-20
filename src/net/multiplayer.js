@@ -146,12 +146,14 @@ export class MultiplayerClient {
     this._send({ type: 'ko', killerId });
   }
 
-  sendState(player, nowMs) {
+  sendState(player, nowMs, name = 'Player') {
     if (!this.connected) return;
     if (nowMs - this._lastSend < 50) return;
     this._lastSend = nowMs;
     this._send({
       type: 'state',
+      name,
+      hp: player.hp,
       x: player.x,
       y: player.y,
       z: player.z,

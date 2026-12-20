@@ -23,6 +23,19 @@ export function createCartoonActorMesh({ isBot, botIndex = 0 }) {
   );
   hpFill.position.z = 0.01;
   hpGroup.add(hpFill);
+
+  // Floating username label above health bar
+  const nameCanvas = document.createElement('canvas');
+  nameCanvas.width = 256;
+  nameCanvas.height = 64;
+  const nameTex = new THREE.CanvasTexture(nameCanvas);
+  const nameSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: nameTex, transparent: true })
+  );
+  nameSprite.position.set(0, 0.34, 0);
+  nameSprite.scale.set(1.6, 0.4, 1);
+  hpGroup.add(nameSprite);
+
   ch.root.add(hpGroup);
 
   return {
@@ -30,6 +43,9 @@ export function createCartoonActorMesh({ isBot, botIndex = 0 }) {
     ch,
     hpGroup,
     hpFill,
+    nameCanvas,
+    nameTex,
+    lastLabel: '',
   };
 }
 

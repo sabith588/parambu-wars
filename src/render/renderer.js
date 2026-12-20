@@ -116,7 +116,7 @@ export class GameRenderer {
         if (!this.actorMeshes.has(id)) {
           this._registerActor({ id, isBot: false }, 1);
         }
-        actors.push({ ...rp, id, isBot: false, hp: 100, maxHp: 100, fireTimer: 0 });
+        actors.push({ ...rp, id, isBot: false, isRemote: true, hp: rp.hp ?? 100, maxHp: 100, fireTimer: 0 });
       }
     }
     for (const actor of actors) {
@@ -148,13 +148,27 @@ export class GameRenderer {
         vy: actor.vy,
       }, dt);
 
-      // Floating HP bar faces camera (bots only, hidden for player)
-      parts.hpGroup.visible = actor.isBot;
-      if (actor.isBot) {
+      // Floating HP bar & username (shown for bots and remote PvP players, hidden for local player)
+      parts.hpGroup.visible = actor.isBot || actor.isRemote;
+      if (parts.hpGroup.visible) {
         const hpRatio = Math.max(0, actor.hp / actor.maxHp);
         parts.hpFill.scale.x = Math.max(0.001, hpRatio);
         parts.hpFill.position.x = -(1 - hpRatio) * 0.52;
         parts.hpGroup.lookAt(this.camera.position);
+
+        const label = actor.name || (actor.isBot ? 'Bot' : 'Player');
+        if (parts.nameCanvas && parts.lastLabel !== label) {
+          parts.lastLabel = label;
+          const ctx = parts.nameCanvas.getContext('2d');
+          ctx.clearRect(0, 0, 256, 64);
+          ctx.font = 'bold 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#000';
+          ctx.fillText(label, 130, 42);
+          ctx.fillStyle = actor.isRemote ? '#ffd25a' : '#ffffff';
+          ctx.fillText(label, 128, 40);
+          parts.nameTex.needsUpdate = true;
+        }
       }
     }
 

@@ -57,6 +57,17 @@ const mpBackBtn = document.getElementById('mpBackBtn');
 const pauseEl = document.getElementById('pause');
 const resumeBtn = document.getElementById('resumeBtn');
 
+let playerName = 'Player';
+try { playerName = localStorage.getItem('pw_name') || 'Player'; } catch {}
+const usernameInput = document.getElementById('usernameInput');
+if (usernameInput) {
+  usernameInput.value = playerName;
+  usernameInput.addEventListener('input', () => {
+    playerName = usernameInput.value.trim() || 'Player';
+    try { localStorage.setItem('pw_name', playerName); } catch {}
+  });
+}
+
 let selectedMode = 'ffa';
 let botsEnabled = true;
 let selectedBotCount = 6;
@@ -197,7 +208,7 @@ function gameLoop(now) {
   const state = engine.step(dt, playerInput);
   state.aimingGrenade = playerInput.aimingGrenade;
   state.remotePlayers = mp.remotePlayers;
-  mp.sendState(state.player, now);
+  mp.sendState(state.player, now, playerName);
 
   if (playerInput.throwGrenade) {
     sound.play('throw');
