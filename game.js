@@ -100,7 +100,7 @@ function spawnActor(a, fixedIdx) {
   best = list.slice(0, 3); const pick = fixedIdx !== undefined ? map.spawnPoints[fixedIdx % map.spawnPoints.length] : best[Math.floor(Math.random() * best.length)].sp;
   a.pos.set(pick.x, pick.y, pick.z); a.tpos.copy(a.pos); a.vel.set(0, 0, 0);
   a.yaw = a.tyaw = pick.yaw; a.vyaw = pick.yaw; a.pitch = 0; a.hp = 100; a.fuel = 100; a.alive = true; a.invuln = 3; a.onGround = true; a.flash = 0; a.streak = 0;
-  a.ch.root.visible = true; a.ch.body.rotation.set(0, 0, 0); a.ch.body.position.y = 0; a.ch.deadT = 0; a.ch.setFlash(0);
+  a.spawned = true; a.ch.root.visible = true; a.ch.body.rotation.set(0, 0, 0); a.ch.body.position.y = 0; a.ch.deadT = 0; a.ch.setFlash(0);
   giveLoadout(a);
   if (a === me) { camYaw = pick.yaw; camPitch = 0.1; }
   if (a.ai) { a.ai.target = null; a.ai.route = []; a.ai.goal = null; }
@@ -110,7 +110,7 @@ function spawnActor(a, fixedIdx) {
 function castRay(o, d, max, ignore) {
   let best = worldRay(o.x, o.y, o.z, d.x, d.y, d.z, max), hitA = null, head = false;
   for (const a of actors) {
-    if (a === ignore || !a.alive || !a.ch.root.visible) continue;
+    if (a === ignore || !a.alive || !a.spawned) continue;
     const s = a.ch.scale;
     let t = raySphere(o, d, a.pos.x, a.pos.y + 0.85 * s, a.pos.z, 0.62 * s);
     if (t < best && t <= max) { best = t; hitA = a; head = false; }
@@ -138,7 +138,7 @@ function applyDamage(v, amt, att, o = {}) {
   if (!v.alive || v.invuln > 0 || S.over) return;
   v.hp -= amt; v.lastAttacker = att ? att.id : null; v.lastHurtT = S.t; v.flash = 1;
   if (o.kn) v.vel.add(o.kn);
-  if (v === me) { $('dmg').style.opacity = clamp(0.4 + amt / 60, 0.4, 1); setTimeout(() => { $('dmg').style.opacity = 0; }, 140); sound.play('hurt', 0.8); S.shake = Math.max(S.shake, 0.25); }
+  if (v === me) { $('dmg').style.opacity = clamp(0.4 + amt / 60, 0.4, 1); setTimeout(() => { $('dmg').style.opacity = 0; }, 140); sound.play('hurt', 0.8); if (v.hp > 0 && S.t - (applyDamage.vt || -9) > 0.9) { applyDamage.vt = S.t; sound.voice('ouch', 0.8, !!(ROSTER[(v.look && v.look.c) | 0] || ROSTER[0]).opts.female); } S.shake = Math.max(S.shake, 0.25); }
   if (v.hp <= 0) { v.hp = 0; const m = { k: 'kill', v: v.id, a: att ? att.id : null, w: o.w || 'fall' }; handleKill(m); send(m); }
 }
 function handleKill(m) {
@@ -156,6 +156,7 @@ function handleKill(m) {
   fx.explosion(new V3(v.pos.x, v.pos.y + 0.8, v.pos.z), 1.0);
   const near = clamp(1 - camera.position.distanceTo(v.pos) / 70, 0, 1);
   sound.play('die', 0.5 * near);
+  { const fem = !!(ROSTER[(v.look && v.look.c) | 0] || ROSTER[0]).opts.female; if (m.w === 'fall') sound.voice('scream', Math.max(near, v === me ? 1 : 0), fem); else sound.voice('ayyo', Math.max(near, v === me ? 1 : 0), fem); }
   if (v === me) {
     const [ml, en] = DEATH_MSGS[Math.floor(Math.random() * DEATH_MSGS.length)];
     popup(ml, att && att !== v ? `${att.name} got you · ${en}` : en); sound.play('die');
@@ -164,7 +165,7 @@ function handleKill(m) {
   if (att === me && v !== me) {
     const [ml, en] = KO_MSGS[Math.floor(Math.random() * KO_MSGS.length)];
     const st = STREAK_MSGS[att.streak];
-    popup(st ? st[0] : ml, st ? st[1] : `${en} · ${v.name}`); sound.play('ko');
+    popup(st ? st[0] : ml, st ? st[1] : `${en} · ${v.name}`); sound.play('ko'); if (!sound.say(st ? st[0] : ml)) sound.voice(Math.random() < 0.5 ? 'adipoli' : 'cheer', 0.9, !!(ROSTER[(me.look && me.look.c) | 0] || ROSTER[0]).opts.female);
   }
 }
 function popup(main, sub) {
@@ -215,6 +216,7 @@ function moveActor(a, dt) {
     a.invuln = 0; applyDamage(a, 9999, recent, { w: 'fall' });
   }
   a.speed = Math.hypot(a.vel.x, a.vel.z);
+  if (a === me && a.onGround && a.speed > 3) { a.stepT = (a.stepT || 0) - dt; if (a.stepT <= 0) { a.stepT = 0.33; sound.play('step', 0.7); } }
   a.moveF = (a.vel.x * sy + a.vel.z * cy) / 8; a.moveR = (-a.vel.x * cy + a.vel.z * sy) / 8;
 }
 
@@ -281,7 +283,7 @@ function fireWeapon(a, origin, dir) {
   if (def.kind === 'hit') {
     const sp = def.spread * (a === me ? 1 + a.speed * 0.03 : 1);
     const d = new V3(dir.x + randn() * sp, dir.y + randn() * sp, dir.z + randn() * sp).normalize();
-    const hit = castRay(origin, d, def.range, a);
+    const hit = castRay(origin, d, a.kind === 'bot' ? 38 : def.range, a);
     const end = origin.clone().addScaledVector(d, Math.min(hit.dist, def.range));
     fx.tracer(mz, end, def.color); fx.muzzle(mz, def.color);
     if (!hit.actor && hit.dist < def.range) fx.sparks(end, 0xcfeaff, 4, 3);
@@ -661,7 +663,7 @@ function aiUpdate(b, dt) {
   // shooting
   if (combat && ai.reactT <= 0) {
     const e = eyeOf(b), c = chestOf(t), to = c.clone().sub(e), dist = to.length();
-    if (dist < 48 && Math.abs(angDiff(b.yaw, Math.atan2(to.x, to.z))) < 0.4) {
+    if (dist < 34 && Math.abs(angDiff(b.yaw, Math.atan2(to.x, to.z))) < 0.4) {
       const human = t.kind !== 'bot';
       if (ai.burst <= 0 && ai.pause <= 0) {
         const shooters = actors.filter(o => o !== b && o.kind === 'bot' && o.alive && o.ai && o.ai.shooting && o.ai.target === t).length;
@@ -700,7 +702,7 @@ function applyState(s) {
   if (a.cur !== s[10]) { a.cur = s[10]; a.ch.setWeapon(a.cur); }
   a.hp = s[11]; a.rp = s[13]; a.tp = s[14]; a.fuel = s[15];
   const alive = !!s[12];
-  if (alive && (!wasAlive || !a.seen)) { a.pos.copy(a.tpos); a.yaw = a.tyaw; a.vyaw = a.tyaw; a.ch.root.visible = true; a.ch.body.rotation.set(0, 0, 0); a.ch.deadT = 0; a.alive = true; }
+  if (alive && (!wasAlive || !a.seen)) { a.pos.copy(a.tpos); a.yaw = a.tyaw; a.vyaw = a.tyaw; a.spawned = true; a.ch.root.visible = true; a.ch.body.rotation.set(0, 0, 0); a.ch.deadT = 0; a.alive = true; }
   else if (!alive && wasAlive) { a.alive = false; }
   a.seen = true;
 }
@@ -720,7 +722,7 @@ function stepRemote(a, dt) {
 // ------------------------------------------------------------------ visuals per actor
 function drawActor(a, dt) {
   const ch = a.ch;
-  if (!ch.root.visible) return;
+  if (!a.spawned) return;
   ch.root.position.copy(a.pos);
   a.vyaw += angDiff(a.vyaw, a.yaw) * Math.min(1, dt * 14);
   ch.root.rotation.y = a.vyaw;
@@ -728,7 +730,7 @@ function drawActor(a, dt) {
   const tp = a.sim ? a.throwT : a.tp;
   animateCharacter(ch, { speed: a.speed, onGround: a.onGround, thrusting: a.thrusting && a.alive, pitch: a.pitch, kick: a.kick, reloadP: rp ?? -1, throwP: tp ?? -1, moveFwd: a.moveF, moveRight: a.moveR, dead: !a.alive, vy: a.vel.y }, dt);
   ch.setFlash(a.flash);
-  if (a.alive && a.invuln > 0 && !(a === me && camDist < 1.1)) ch.root.visible = Math.floor(S.t * 12) % 2 === 0 || a === me; else if (a === me) ch.root.visible = camDist > 1.1 || !a.alive; else ch.root.visible = true;
+  ch.root.visible = a === me ? (camDist > 1.1 || !a.alive) : true;
   if (a.thrusting && a.alive && Math.random() < 0.7) { const jp = new V3(); ch.jetPoint.getWorldPosition(jp); fx.jetSmoke(jp); }
 }
 
@@ -887,7 +889,7 @@ function drawMini() {
   }
   for (const p of pickups) if (p.active) { mctx.fillStyle = '#ffe14a'; mctx.fillRect(X(p.x) - 1.5, Z(p.z) - 1.5, 3, 3); }
   for (const a of actors) {
-    if (!a.alive || a === me || !a.ch.root.visible) continue;
+    if (!a.alive || a === me || !a.spawned) continue;
     mctx.fillStyle = a.kind === 'bot' ? '#ff5a4a' : '#59b8ff'; mctx.beginPath(); mctx.arc(X(a.pos.x), Z(a.pos.z), 3, 0, 6.283); mctx.fill();
   }
   if (me && me.alive) {
@@ -902,7 +904,7 @@ function updateTags() {
     if (a === me) continue;
     let el = tagEls.get(a.id);
     if (!el) { el = document.createElement('div'); el.className = 'tag'; el.innerHTML = '<span></span><i><b></b></i>'; el.firstChild.textContent = a.name; box.appendChild(el); tagEls.set(a.id, el); }
-    let show = a.alive && a.ch.root.visible;
+    let show = a.alive && a.spawned;
     let sx = 0, sy = 0;
     if (show) {
       const p = new V3(a.pos.x, a.pos.y + 2.15 * a.ch.scale, a.pos.z), d = p.distanceTo(camera.position);

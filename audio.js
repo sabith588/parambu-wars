@@ -16,6 +16,11 @@ export class Sound {
     const c = this.ctx = new AC();
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.9; this.master.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = 0.75; this.sfx.connect(this.master);
+    // small outdoor reverb so shots and booms have a tail
+    const rl = Math.floor(c.sampleRate * 1.3), ir = c.createBuffer(2, rl, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < rl; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.2); }
+    const cv = c.createConvolver(); cv.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.22;
+    this.sfx.connect(rg); rg.connect(cv); cv.connect(this.master);
     this.music = c.createGain(); this.music.gain.value = 0.2; this.music.connect(this.master);
     const len = c.sampleRate * 1.5, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -54,10 +59,10 @@ export class Sound {
   play(name, v = 1) {
     if (!this.ctx || this.muted || v < 0.03) return;
     switch (name) {
-      case 'blaster': this._n(0.07, 0.35 * v, 2200, 900, 'bandpass'); this._t(820, 'square', 0.06, 0.12 * v, 220); break;
+      case 'blaster': this._n(0.05, 0.55 * v, 5000, 1500, 'highpass'); this._n(0.12, 0.45 * v, 2400, 500, 'bandpass', 0, 1.5); this._t(900, 'sawtooth', 0.09, 0.22 * v, 140); this._t(140, 'sine', 0.12, 0.5 * v, 50); break;
       case 'launch': this._t(190, 'sine', 0.28, 0.6 * v, 55); this._n(0.18, 0.3 * v, 800, 200); break;
       case 'rocket': this._n(0.55, 0.45 * v, 2400, 300, 'bandpass'); this._t(320, 'sawtooth', 0.45, 0.18 * v, 90); break;
-      case 'explode': this._n(0.9, 1.0 * v, 1100, 70); this._t(95, 'sine', 0.6, 0.8 * v, 30); this._n(0.25, 0.5 * v, 3000, 800, 'highpass'); break;
+      case 'explode': this._n(1.4, 1.1 * v, 1400, 60); this._t(80, 'sine', 0.9, 1.0 * v, 24); this._n(0.3, 0.7 * v, 4000, 600, 'highpass'); this._n(0.6, 0.5 * v, 300, 40, 'lowpass', 0.05); [0.25, 0.45, 0.7].forEach(d => this._n(0.08, 0.25 * v, 2500, 800, 'bandpass', d)); break;
       case 'smoke': this._n(0.5, 0.45 * v, 1500, 300, 'bandpass'); break;
       case 'reload': this._n(0.04, 0.4 * v, 3500, 3500, 'highpass'); this._n(0.05, 0.4 * v, 2600, 2600, 'highpass', 0.14); this._t(180, 'square', 0.05, 0.12 * v, 120, 0.3); break;
       case 'empty': this._n(0.03, 0.3 * v, 3000, 3000, 'highpass'); break;
@@ -71,8 +76,44 @@ export class Sound {
       case 'ko': [523, 659, 784, 1047].forEach((f, i) => this._t(f, 'square', 0.1, 0.2 * v, 0, i * 0.07)); break;
       case 'die': this._t(330, 'sawtooth', 0.5, 0.3 * v, 60); break;
       case 'win': [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this._t(f, 'triangle', 0.16, 0.3 * v, 0, i * 0.12)); break;
+      case 'step': this._n(0.05, 0.18 * v, 700 + Math.random() * 300, 200); break;
+      case 'ricochet': this._t(2800, 'sine', 0.18, 0.18 * v, 900); this._n(0.05, 0.2 * v, 4000, 4000, 'highpass'); break;
       case 'select': this._t(900, 'triangle', 0.06, 0.2 * v, 1200); break;
     }
+  }
+
+  // ---- voices: formant-synthesised human sounds ("Ayyo!", ouch, cheer, scream)
+  _voice(syl, dur, p0, p1, vol, delay = 0, breath = 0.15) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain(), vib = c.createOscillator(), vg = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(p0, t); o.frequency.linearRampToValueAtTime(p1, t + dur);
+    vib.frequency.value = 5.5; vg.gain.value = p0 * 0.02; vib.connect(vg); vg.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const mix = c.createGain(); mix.gain.value = 1; o.connect(mix);
+    const fil = [0, 1, 2].map(i => { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = [6, 9, 12][i]; const fg = c.createGain(); fg.gain.value = [1, 0.7, 0.35][i]; mix.connect(f); f.connect(fg); fg.connect(g); return f; });
+    syl.forEach((fm, k) => { const at = t + dur * (k / syl.length) * 0.9; fil.forEach((f, i) => { if (k === 0) f.frequency.setValueAtTime(fm[i], t); else f.frequency.linearRampToValueAtTime(fm[i], at + 0.05); }); });
+    g.connect(this.sfx); o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+    if (breath) this._n(dur * 0.9, breath * vol, 1800, 1200, 'bandpass', delay, 1.2);
+  }
+  voice(kind, v = 1, female = false) {
+    if (!this.ctx || this.muted || v < 0.04) return;
+    const k = female ? 1.7 : 1, A = [800, 1250, 2600], I = [310, 2250, 3000], O = [480, 850, 2500], U = [330, 800, 2300], E = [520, 1900, 2600];
+    const j = 1 + (Math.random() - 0.5) * 0.12;
+    switch (kind) {
+      case 'ayyo': this._voice([A, A, I, O, O], 0.8, 190 * k * j, 105 * k, 0.55 * v); break;        // അയ്യോ
+      case 'ouch': this._voice([A, E], 0.22, 210 * k * j, 150 * k, 0.5 * v); break;
+      case 'scream': this._voice([A, O, A], 1.1, 330 * k * j, 520 * k, 0.5 * v, 0, 0.3); break;
+      case 'cheer': this._voice([U, O], 0.55, 170 * k * j, 290 * k, 0.5 * v); this._voice([A, I], 0.4, 200 * k, 260 * k, 0.4 * v, 0.5); break; // hoy!
+      case 'adipoli': this._voice([A, U], 0.17, 175 * k * j, 190 * k, 0.5 * v); this._voice([I, O], 0.16, 190 * k, 175 * k, 0.5 * v, 0.2); this._voice([A, I], 0.14, 190 * k, 170 * k, 0.5 * v, 0.38); this._voice([O, I], 0.3, 200 * k, 150 * k, 0.5 * v, 0.55); break;
+    }
+  }
+  // optional: speak Malayalam text with the system voice when one exists
+  say(text) {
+    try {
+      if (this.muted || !window.speechSynthesis) return false;
+      const vs = speechSynthesis.getVoices().filter(x => /^ml/i.test(x.lang)); if (!vs.length) return false;
+      const u = new SpeechSynthesisUtterance(text); u.voice = vs[0]; u.lang = vs[0].lang; u.rate = 1.1; speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    } catch (e) { return false; }
   }
 
   jet(level) {
