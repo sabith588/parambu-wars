@@ -14,7 +14,7 @@ A room invite link looks like `https://yoursite/?room=ABCD`.
 - 15 characters (Kerala folks + 5 helmeted troopers), colour swatches, live 3D preview, name
 - Up to 8 players per room plus 0-6 bots, match time and bot skill, host starts the match
 - 3 weapons, coconut bombs, smoke pots, pickups, jetpack, minimap, kill feed, Malayalam callouts, music + SFX
-- Phone controls (joystick, look-pad, buttons)
+- Phone controls (joystick, look-pad, buttons), fullscreen + landscape lock, graphics button (Auto/Low/Medium/High, Auto adapts resolution to your frame rate)
 
 ## Controls (PC)
 WASD move, Space jump / hold for jetpack, mouse aim, click fire, R reload, 1-3 or Q weapons, hold G + release = grenade, T grenade type, M mute, Esc pause.

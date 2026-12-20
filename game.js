@@ -24,8 +24,31 @@ const randn = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 document.body.classList.toggle('is-touch', MOBILE);
 
 // ------------------------------------------------------------------ three.js setup
-const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, powerPreference: 'high-performance' });
-renderer.setPixelRatio(MOBILE ? 1 : Math.min(devicePixelRatio, 1.75));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let gfx = 'auto'; try { gfx = localStorage.getItem('pw_gfx') || 'auto'; } catch (e) { /* ignore */ }
+if (Q.has('gfx')) gfx = Q.get('gfx');
+const GFX = { low: { pr: 0.75, shadow: 0, fx: 90 }, med: { pr: 1.25, shadow: 1024, fx: 140 }, high: { pr: 2, shadow: 2048, fx: 240 } };
+const gfxLevel = () => (gfx === 'auto' ? (MOBILE ? 'med' : 'high') : gfx);
+let prCap = 1, prNow = 1;
+function applyGfx() {
+  const q = GFX[gfxLevel()]; prCap = Math.min(devicePixelRatio || 1, q.pr); prNow = prCap;
+  renderer.setPixelRatio(prNow); renderer.setSize(innerWidth, innerHeight);
+  if (typeof sky !== 'undefined') {
+    sky.sun.castShadow = q.shadow > 0;
+    if (q.shadow) { if (sky.sun.shadow.mapSize.x !== q.shadow) { sky.sun.shadow.mapSize.set(q.shadow, q.shadow); if (sky.sun.shadow.map) { sky.sun.shadow.map.dispose(); sky.sun.shadow.map = null; } } }
+  }
+  const b = $('gfxBtn'); if (b) b.textContent = '⚙ ' + ({ auto: 'Auto', low: 'Low', med: 'Medium', high: 'High' })[gfx];
+}
+let frameAcc = 0, frameN = 0;
+function adaptRes(dt) { // dynamic resolution: drop pixel ratio when slow, restore when fast
+  if (gfx !== 'auto' || NORENDER) return;
+  frameAcc += dt; frameN++;
+  if (frameAcc < 2) return;
+  const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
+  let n = prNow;
+  if (avg > 0.028) n = Math.max(0.5, prNow - 0.15); else if (avg < 0.019) n = Math.min(prCap, prNow + 0.1);
+  if (Math.abs(n - prNow) > 0.01) { prNow = n; renderer.setPixelRatio(prNow); renderer.setSize(innerWidth, innerHeight); }
+}
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -36,7 +59,8 @@ const maps = { island: buildMap(THREE), arena: null };
 let map = maps.island, curMap = 'island';
 scene.add(map.group);
 const sky = setupSky(THREE, scene, { shadowSize: MOBILE ? 1024 : 2048 });
-const fx = new Effects(THREE, scene, MOBILE ? 110 : 220);
+applyGfx();
+const fx = new Effects(THREE, scene, MOBILE ? 120 : 240);
 const sound = new Sound();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
@@ -730,20 +754,29 @@ function drawActor(a, dt) {
   const tp = a.sim ? a.throwT : a.tp;
   animateCharacter(ch, { speed: a.speed, onGround: a.onGround, thrusting: a.thrusting && a.alive, pitch: a.pitch, kick: a.kick, reloadP: rp ?? -1, throwP: tp ?? -1, moveFwd: a.moveF, moveRight: a.moveR, dead: !a.alive, vy: a.vel.y }, dt);
   ch.setFlash(a.flash);
-  ch.root.visible = a === me ? (camDist > 1.1 || !a.alive) : true;
+  ch.root.visible = a === me ? (camDist > 1.0 || !a.alive) : true;
   if (a.thrusting && a.alive && Math.random() < 0.7) { const jp = new V3(); ch.jetPoint.getWorldPosition(jp); fx.jetSmoke(jp); }
 }
 
 // ------------------------------------------------------------------ camera
+function camRay(o, d, max) { // camera collision: walls, huts and trees only (the ground is handled separately)
+  for (let t = 0.3; t <= max; t += 0.35) {
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+    for (const b of boxes) if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && y >= b.bottom && y <= b.top) return t;
+    for (const c of circles) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz < c.r * c.r && y <= c.top && y >= c.top - 14) return t; }
+  }
+  return Infinity;
+}
 function updateCamera(dt) {
   if (!me) return;
   const f = fwd(camYaw, camPitch), sy = Math.sin(camYaw), cy = Math.cos(camYaw);
   const pivot = new V3(me.pos.x - cy * 0.75, me.pos.y + 1.55, me.pos.z + sy * 0.75);
   const back = f.clone().negate();
-  const want = 4.3, hit = worldRay(pivot.x, pivot.y, pivot.z, back.x, back.y, back.z, want + 0.4);
-  const target = clamp(Math.min(want, hit - 0.4), 0.7, want);
+  const want = 4.3, hit = camRay(pivot, back, want + 0.4);
+  const target = clamp(Math.min(want, hit - 0.35), 1.9, want);
   camDist = target < camDist ? target : camDist + (target - camDist) * Math.min(1, dt * 6);
   camera.position.copy(pivot).addScaledVector(back, camDist);
+  { const gh = map.heightAt(camera.position.x, camera.position.z, me.pos.y + 1.6, 0.7); if (gh > -Infinity && camera.position.y < gh + 0.45) camera.position.y = gh + 0.45; }
   if (S.shake > 0.001) { camera.position.x += (Math.random() - 0.5) * S.shake * 0.5; camera.position.y += (Math.random() - 0.5) * S.shake * 0.5; S.shake *= Math.pow(0.02, dt); }
   camera.lookAt(pivot.x + f.x * 30, pivot.y + f.y * 30, pivot.z + f.z * 30);
 }
@@ -823,6 +856,7 @@ function setPaused(p) {
 $('btnResume').onclick = () => setPaused(false);
 $('btnQuit').onclick = () => leaveMatch();
 $('muteBtn').onclick = toggleMute;
+$('gfxBtn').onclick = () => { const o = ['auto', 'low', 'med', 'high']; gfx = o[(o.indexOf(gfx) + 1) % o.length]; try { localStorage.setItem('pw_gfx', gfx); } catch (e) { /* ignore */ } applyGfx(); toast('Graphics: ' + gfx); };
 function toggleMute() { sound.setMuted(!sound.muted); $('muteBtn').textContent = sound.muted ? '🔇' : '🔊'; }
 
 // touch controls
@@ -1002,6 +1036,7 @@ function startMatch(cfg) {
   sound.init(); sound.startMusic(); $('muteBtn').textContent = sound.muted ? '🔇' : '🔊';
   popup('GO!', 'പൊളിക്കൂ! · ' + (S.online ? 'online match' : 'solo match'));
   if (!MOBILE && !Q.has('nolock')) lockPointer();
+  if (MOBILE) { try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* ignore */ } }
 }
 function endMatch() {
   if (S.over) return; S.over = true; inp.fire = false; inp.gAim = false;
@@ -1064,6 +1099,7 @@ function frame(now) {
     tagT -= dt; if (tagT <= 0) { tagT = 0.03; updateTags(); }
     updateArc();
   } else { S.t += dt; menuCamera(dt); fx.update(dt); }
+  adaptRes(dt);
   sky.update(S.t, camera);
   if (!NORENDER) renderer.render(scene, camera);
 }
@@ -1073,7 +1109,8 @@ const UI = initUI({
   sound, startMatch, netMsg, netLeft, endMatchSilently,
   onScreen(id) { if (id === 's-main' && S.mode === 'play') endMatchSilently(); if (id && document.pointerLockElement) document.exitPointerLock(); if (id && id !== 's-pause' && S.mode !== 'play') $('muteBtn').classList.remove('hidden'); },
 });
-$('muteBtn').classList.remove('hidden'); $('muteBtn').textContent = sound.muted ? '🔇' : '🔊';
+$('muteBtn').classList.remove('hidden'); $('gfxBtn').classList.remove('hidden'); $('muteBtn').textContent = sound.muted ? '🔇' : '🔊';
+applyGfx();
 requestAnimationFrame(frame);
 
 window.__g = {

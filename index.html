@@ -122,10 +122,21 @@
   body.is-touch #hint { display:none; }
   body.is-touch #wpn { transform:scale(.88); transform-origin:left top; }
   body.is-touch #bars { bottom:8px; width:min(300px,36vw); padding:6px 9px; gap:4px; }
-  body.is-touch #gren { bottom:auto; top:190px; right:12px; padding:5px 9px; font-size:13px; }
+  body.is-touch #gren { bottom:auto; top:104px; left:12px; right:auto; padding:5px 9px; font-size:13px; }
   body.is-touch #topr { width:112px; } body.is-touch #mini { width:112px; height:112px; }
+  #gfxBtn { position:fixed; right:max(12px,env(safe-area-inset-right)); bottom:calc(max(14px,env(safe-area-inset-bottom)) + 106px); z-index:11; height:32px; padding:0 12px; border-radius:16px; border:1px solid rgba(255,255,255,.2); background:var(--glass); color:#fff; font:600 12px system-ui; }
+  body.is-touch #gfxBtn { bottom:auto; top:58px; right:140px; }
   body.is-touch #muteBtn { bottom:auto; top:12px; right:140px; }
   body:not(.is-touch) #touch { display:none; }
+  body:not(.playing) #muteBtn { top:10px; left:10px; right:auto; bottom:auto; }
+  body:not(.playing) #gfxBtn { top:10px; left:60px; right:auto; bottom:auto; }
+  @media (max-height:520px) {
+    .screen { place-items:start center; padding:8px; }
+    h1 { font-size:34px; } .big { padding:9px 22px; font-size:17px; border-radius:12px; }
+    .card { padding:10px 16px; margin:0 auto; } .ml { font-size:13px; }
+    #s-main .col { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; margin:8px 0 4px; }
+    #s-main .col .big { min-width:0; width:100%; } #s-main .col .back { grid-column:1 / -1; }
+  }
 </style>
 </head>
 <body>
@@ -153,6 +164,7 @@
   <div id="dmg"></div>
 </div>
 <button id="muteBtn" class="hidden" title="Mute (M)">🔊</button>
+<button id="gfxBtn" class="hidden" title="Graphics quality">⚙ Auto</button>
 
 <div id="touch" class="hidden">
   <div id="joy"><div id="joyKnob"></div></div>
