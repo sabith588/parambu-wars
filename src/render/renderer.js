@@ -25,7 +25,7 @@ export class GameRenderer {
 
     this.renderer = new THREE.WebGLRenderer({ ...(canvas ? { canvas } : {}), antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     if (!canvas) {
       const container = document.getElementById('game');
@@ -104,6 +104,7 @@ export class GameRenderer {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   }
 
   render(state) {
