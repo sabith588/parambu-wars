@@ -1,165 +1,173 @@
+// Parambu Wars server: serves the game files and relays room messages over WebSocket.
+//   npm install && npm start     ->  http://localhost:8080
+// The player who creates a room is the host: their browser runs the bots, pickups and match clock.
+// This server only manages rooms and forwards messages, so it is tiny and cheap to host.
+
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
 
+const PORT = process.env.PORT || 8080;
+const ROOT = __dirname;
+const MAX_PLAYERS = 8;
+const BLOCKED = new Set(['server.js', 'package.json', 'package-lock.json', 'readme.md']);
 const MIME = {
-  '.html': 'text/html',
-  '.js': 'application/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.png': 'image/png',
-  '.glb': 'model/gltf-binary',
-  '.gltf': 'model/gltf+json',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.txt': 'text/plain',
 };
 
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
+  let p = decodeURIComponent((req.url || '/').split('?')[0]);
   if (p === '/') p = '/index.html';
-  const f = path.join(process.cwd(), p);
-  fs.readFile(f, (e, d) => {
-    if (e) {
-      res.writeHead(404);
-      res.end('Not found');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
-    res.end(d);
+  const file = path.normalize(path.join(ROOT, p));
+  const rel = path.relative(ROOT, file);
+  if (rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep)[0] === 'node_modules' || BLOCKED.has(rel.toLowerCase())) {
+    res.writeHead(404); res.end('Not found'); return;
+  }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not found'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(data);
   });
 });
 
-// Minimal RFC 6455 WebSocket relay with Custom Rooms
-const clients = new Map(); // id -> { sock, room }
-const rooms = new Map();   // code -> { adminId, started, members: Set<id> }
+const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
+const rooms = new Map();
 let nextId = 1;
 
-function encodeFrame(text) {
-  const payload = Buffer.from(text, 'utf8');
-  const len = payload.length;
-  let header;
-  if (len < 126) {
-    header = Buffer.from([0x81, len]);
-  } else {
-    header = Buffer.alloc(4);
-    header[0] = 0x81;
-    header[1] = 126;
-    header.writeUInt16BE(len, 2);
-  }
-  return Buffer.concat([header, payload]);
-}
-
-function sendTo(id, msg) {
-  const c = clients.get(id);
-  if (c && !c.sock.destroyed) c.sock.write(encodeFrame(JSON.stringify(msg)));
-}
-
-function broadcastRoom(roomCode, senderId, msg) {
-  const room = rooms.get(roomCode);
-  if (!room) return;
-  const frame = encodeFrame(JSON.stringify(msg));
-  for (const id of room.members) {
-    if (id !== senderId) {
-      const c = clients.get(id);
-      if (c && !c.sock.destroyed) c.sock.write(frame);
-    }
-  }
-}
-
-server.on('upgrade', (req, socket) => {
-  const key = req.headers['sec-websocket-key'];
-  if (!key) return socket.destroy();
-  const accept = crypto
-    .createHash('sha1')
-    .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
-    .digest('base64');
-
-  socket.write(
-    'HTTP/1.1 101 Switching Protocols\r\n' +
-    'Upgrade: websocket\r\n' +
-    'Connection: Upgrade\r\n' +
-    `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
-  );
-
-  const id = `p-${nextId++}`;
-  clients.set(id, { sock: socket, room: null });
-  sendTo(id, { type: 'welcome', id });
-
-  let buf = Buffer.alloc(0);
-  socket.on('data', (chunk) => {
-    buf = Buffer.concat([buf, chunk]);
-    while (buf.length >= 2) {
-      const opcode = buf[0] & 0x0f;
-      if (opcode === 0x8) {
-        socket.end();
-        return;
-      }
-      let len = buf[1] & 0x7f;
-      let offset = 2;
-      if (len === 126) {
-        if (buf.length < 4) return;
-        len = buf.readUInt16BE(2);
-        offset = 4;
-      }
-      if (buf.length < offset + 4 + len) return;
-      const mask = buf.subarray(offset, offset + 4);
-      const data = buf.subarray(offset + 4, offset + 4 + len);
-      for (let i = 0; i < data.length; i++) data[i] ^= mask[i % 4];
-      buf = buf.subarray(offset + 4 + len);
-
-      try {
-        const msg = JSON.parse(data.toString('utf8'));
-        const client = clients.get(id);
-        if (msg.type === 'create_room') {
-          const code = Math.random().toString(36).substring(2, 6).toUpperCase();
-          rooms.set(code, { adminId: id, started: false, members: new Set([id]) });
-          client.room = code;
-          sendTo(id, { type: 'room_joined', code, isAdmin: true, count: 1 });
-        } else if (msg.type === 'join_room') {
-          const code = String(msg.code || '').toUpperCase().trim();
-          const room = rooms.get(code);
-          if (!room) {
-            sendTo(id, { type: 'room_error', error: 'Room not found' });
-          } else {
-            room.members.add(id);
-            client.room = code;
-            sendTo(id, { type: 'room_joined', code, isAdmin: false, count: room.members.size });
-            broadcastRoom(code, id, { type: 'room_update', count: room.members.size });
-            if (room.started) sendTo(id, { type: 'room_started' });
-          }
-        } else if (msg.type === 'start_room') {
-          const room = client.room && rooms.get(client.room);
-          if (room && room.adminId === id) {
-            room.started = true;
-            broadcastRoom(client.room, null, {
-              type: 'room_started',
-              mode: msg.mode || 'ffa',
-              botCount: typeof msg.botCount === 'number' ? msg.botCount : 6,
-            });
-          }
-        } else if ((msg.type === 'state' || msg.type === 'hit' || msg.type === 'ko') && client.room) {
-          msg.id = id;
-          broadcastRoom(client.room, id, msg);
-        }
-      } catch {}
-    }
-  });
-
-  socket.on('close', () => {
-    const client = clients.get(id);
-    if (client && client.room) {
-      const room = rooms.get(client.room);
-      if (room) {
-        room.members.delete(id);
-        broadcastRoom(client.room, id, { type: 'leave', id });
-        broadcastRoom(client.room, id, { type: 'room_update', count: room.members.size });
-        if (room.members.size === 0) rooms.delete(client.room);
-      }
-    }
-    clients.delete(id);
-  });
-  socket.on('error', () => clients.delete(id));
+const clean = (s, n = 16) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, n);
+const int = (v, lo, hi, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const cleanLook = l => ({
+  c: int(l && l.c, 0, 30, 0),
+  shirt: l && l.shirt != null ? int(l.shirt, 0, 0xffffff, null) : null,
+  bottom: l && l.bottom != null ? int(l.bottom, 0, 0xffffff, null) : null,
+});
+const cleanSettings = (s, old) => ({
+  bots: int(s && s.bots, 0, 6, old ? old.bots : 2),
+  time: [120, 180, 300].includes(Number(s && s.time)) ? Number(s.time) : (old ? old.time : 180),
+  map: ['island', 'arena'].includes(s && s.map) ? s.map : (old ? old.map : 'island'),
+  diff: ['easy', 'medium', 'hard'].includes(s && s.diff) ? s.diff : (old ? old.diff : 'medium'),
 });
 
-server.listen(8080, () => {
-  console.log('Parambu Wars HTTP + WebSocket server running on http://localhost:8080');
+function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function broadcast(room, o, exceptId) { for (const p of room.players.values()) if (p.id !== exceptId) send(p.ws, o); }
+const playerList = room => [...room.players.values()].map(p => ({ id: p.id, name: p.name, look: p.look, host: p.id === room.host }));
+function roomInfo(room) { return { code: room.code, host: room.host, players: playerList(room), settings: room.settings, started: room.started }; }
+
+function newCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  for (;;) {
+    let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)];
+    if (!rooms.has(c)) return c;
+  }
+}
+
+function leave(ws) {
+  const room = ws.room; if (!room) return;
+  ws.room = null;
+  room.players.delete(ws.id);
+  if (ws.id === room.host || room.players.size === 0) {
+    broadcast(room, { t: 'closed' });
+    for (const p of room.players.values()) p.ws.room = null;
+    rooms.delete(room.code);
+  } else {
+    broadcast(room, { t: 'left', id: ws.id });
+    broadcast(room, { t: 'players', ...roomInfo(room) });
+  }
+}
+
+wss.on('connection', ws => {
+  ws.id = 'c' + (nextId++);
+  ws.room = null; ws.alive = true; ws.count = 0; ws.tick = Date.now();
+  ws.on('pong', () => { ws.alive = true; });
+  send(ws, { t: 'hello', id: ws.id });
+
+  ws.on('message', raw => {
+    const now = Date.now();
+    if (now - ws.tick > 1000) { ws.tick = now; ws.count = 0; }
+    if (++ws.count > 240) return; // flood guard
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (!m || typeof m.t !== 'string') return;
+    const room = ws.room;
+
+    switch (m.t) {
+      case 'create': {
+        if (room) leave(ws);
+        const r = { code: newCode(), host: ws.id, players: new Map(), settings: cleanSettings(m.settings), started: false, seed: 1 };
+        ws.name = clean(m.name) || 'Player'; ws.look = cleanLook(m.look);
+        r.players.set(ws.id, { id: ws.id, ws, name: ws.name, look: ws.look });
+        ws.room = r; rooms.set(r.code, r);
+        send(ws, { t: 'joined', you: ws.id, ...roomInfo(r) });
+        break;
+      }
+      case 'join': {
+        const r = rooms.get(String(m.code || '').toUpperCase().trim());
+        if (!r) { send(ws, { t: 'error', msg: 'Room not found. Check the code.' }); break; }
+        if (r.started) { send(ws, { t: 'error', msg: 'That match has already started.' }); break; }
+        if (r.players.size >= MAX_PLAYERS) { send(ws, { t: 'error', msg: 'Room is full.' }); break; }
+        if (room) leave(ws);
+        ws.name = clean(m.name) || 'Player'; ws.look = cleanLook(m.look);
+        r.players.set(ws.id, { id: ws.id, ws, name: ws.name, look: ws.look });
+        ws.room = r;
+        send(ws, { t: 'joined', you: ws.id, ...roomInfo(r) });
+        broadcast(r, { t: 'players', ...roomInfo(r) }, ws.id);
+        break;
+      }
+      case 'list': {
+        const list = [...rooms.values()].filter(r => !r.started && r.players.size < MAX_PLAYERS)
+          .map(r => ({ code: r.code, host: r.players.get(r.host).name, n: r.players.size, max: MAX_PLAYERS }));
+        send(ws, { t: 'rooms', rooms: list.slice(0, 20) });
+        break;
+      }
+      case 'look': {
+        if (!room) break;
+        const p = room.players.get(ws.id);
+        p.name = clean(m.name) || p.name; p.look = cleanLook(m.look);
+        broadcast(room, { t: 'players', ...roomInfo(room) });
+        break;
+      }
+      case 'settings': {
+        if (!room || room.host !== ws.id || room.started) break;
+        room.settings = cleanSettings(m.settings, room.settings);
+        broadcast(room, { t: 'players', ...roomInfo(room) });
+        break;
+      }
+      case 'start': {
+        if (!room || room.host !== ws.id || room.started) break;
+        room.started = true; room.seed = 1 + Math.floor(Math.random() * 1e6);
+        broadcast(room, { t: 'start', hostId: room.host, seed: room.seed, settings: room.settings, players: playerList(room).map(p => ({ id: p.id, name: p.name, look: p.look })) });
+        break;
+      }
+      case 'lobby': {
+        if (!room || room.host !== ws.id) break;
+        room.started = false;
+        broadcast(room, { t: 'players', ...roomInfo(room) });
+        broadcast(room, { t: 'lobby' });
+        break;
+      }
+      case 'leave': leave(ws); break;
+      case 'ping': send(ws, { t: 'pong', ts: m.ts }); break;
+      case 'm': { // in-game message relay
+        if (!room || !m.d || typeof m.d !== 'object') break;
+        const out = { t: 'm', from: ws.id, d: m.d };
+        if (m.to && m.to !== 'all') { const p = room.players.get(m.to); if (p) send(p.ws, out); }
+        else broadcast(room, out, ws.id);
+        break;
+      }
+    }
+  });
+  ws.on('close', () => leave(ws));
+  ws.on('error', () => {});
+});
+
+setInterval(() => {
+  for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; try { ws.ping(); } catch (e) { /* ignore */ } }
+}, 20000);
+
+server.listen(PORT, () => {
+  const nets = require('os').networkInterfaces(), ips = [];
+  for (const k of Object.keys(nets)) for (const n of nets[k]) if (n.family === 'IPv4' && !n.internal) ips.push(n.address);
+  console.log(`Parambu Wars is running:\n  This computer : http://localhost:${PORT}`);
+  ips.forEach(ip => console.log(`  Same Wi-Fi    : http://${ip}:${PORT}   (friends and phones open this)`));
 });

@@ -6,115 +6,137 @@
 <meta name="theme-color" content="#1c3a2a">
 <title>Parambu Wars</title>
 <style>
-  :root { --ink:#fff; --glass:rgba(16,28,24,.62); --gold:#ffd25a; --hp:#5fe070; --fuel:#ffb52e; --red:#ff5a4a; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root { --ink:#fff; --glass:rgba(14,30,24,.68); --gold:#ffd25a; --hp:#5fe070; --fuel:#ffb52e; --red:#ff5a4a; --leaf:#3fae5a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; height:100%; overflow:hidden; background:#7fb4e6; color:var(--ink);
-    font-family: "Nirmala UI", "Noto Sans Malayalam", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select:none; -webkit-user-select:none; touch-action:none; }
+    font-family:"Nirmala UI","Noto Sans Malayalam",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; user-select:none; -webkit-user-select:none; }
+  body.playing { touch-action:none; }
   #game, #game canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
   .hidden { display:none !important; }
-  .panel { background:var(--glass); border:1px solid rgba(255,255,255,.14); border-radius:14px; backdrop-filter: blur(6px); }
+  .panel { background:var(--glass); border:1px solid rgba(255,255,255,.14); border-radius:14px; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  input[type=text] { font:inherit; color:#fff; background:rgba(255,255,255,.1); border:2px solid rgba(255,255,255,.25); border-radius:10px; padding:9px 12px; outline:none; user-select:text; -webkit-user-select:text; }
+  input[type=text]:focus { border-color:var(--gold); }
 
-  /* HUD */
+  /* ---------- HUD ---------- */
   #hud { position:fixed; inset:0; pointer-events:none; }
   #crosshair { position:absolute; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; }
   #crosshair::before, #crosshair::after { content:""; position:absolute; background:#fff; box-shadow:0 0 3px #000; }
-  #crosshair::before { left:12px; top:4px; width:2px; height:18px; -webkit-mask: linear-gradient(#000 35%, transparent 35% 65%, #000 65%); mask: linear-gradient(#000 35%, transparent 35% 65%, #000 65%); }
-  #crosshair::after { top:12px; left:4px; height:2px; width:18px; -webkit-mask: linear-gradient(90deg,#000 35%, transparent 35% 65%, #000 65%); mask: linear-gradient(90deg,#000 35%, transparent 35% 65%, #000 65%); }
+  #crosshair::before { left:12px; top:2px; width:2px; height:22px; -webkit-mask:linear-gradient(#000 30%,transparent 30% 70%,#000 70%); mask:linear-gradient(#000 30%,transparent 30% 70%,#000 70%); }
+  #crosshair::after { top:12px; left:2px; height:2px; width:22px; -webkit-mask:linear-gradient(90deg,#000 30%,transparent 30% 70%,#000 70%); mask:linear-gradient(90deg,#000 30%,transparent 30% 70%,#000 70%); }
   #crosshair.hit::before, #crosshair.hit::after { background:var(--red); }
   #crosshair.head::before, #crosshair.head::after { background:var(--gold); }
-  #wpn { position:absolute; left:max(12px, env(safe-area-inset-left)); top:12px; padding:8px 12px; min-width:170px; }
+  #wpn { position:absolute; left:max(12px,env(safe-area-inset-left)); top:12px; padding:8px 12px; min-width:170px; }
   #wName { font-weight:700; font-size:14px; letter-spacing:.3px; }
-  #wAmmo { font-size:26px; font-weight:800; line-height:1.1; }
-  #wAmmo small { font-size:14px; opacity:.7; font-weight:600; }
+  #wAmmo { font-size:26px; font-weight:800; line-height:1.1; } #wAmmo small { font-size:14px; opacity:.7; font-weight:600; }
   #wSlots { display:flex; gap:6px; margin-top:6px; }
-  .slot { width:30px; height:26px; border-radius:7px; display:grid; place-items:center; font-size:14px; background:rgba(255,255,255,.1); opacity:.45; }
+  .slot { width:30px; height:26px; border-radius:7px; display:grid; place-items:center; font-size:14px; background:rgba(255,255,255,.1); opacity:.4; }
   .slot.owned { opacity:.9; } .slot.cur { outline:2px solid var(--gold); opacity:1; background:rgba(255,210,90,.25); }
   #topc { position:absolute; left:50%; top:10px; transform:translateX(-50%); text-align:center; padding:6px 18px; }
-  #timer { font-size:28px; font-weight:800; font-variant-numeric: tabular-nums; }
-  #timer.low { color:var(--red); }
-  #scoreTxt { font-size:13px; opacity:.9; }
-  #topr { position:absolute; right:max(12px, env(safe-area-inset-right)); top:12px; width:152px; }
+  #timer { font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; } #timer.low { color:var(--red); }
+  #scoreTxt { font-size:13px; opacity:.92; }
+  #netinfo { position:absolute; left:50%; top:78px; transform:translateX(-50%); font-size:11px; opacity:.75; text-shadow:0 1px 2px #000; }
+  #topr { position:absolute; right:max(12px,env(safe-area-inset-right)); top:12px; width:152px; }
   #mini { width:152px; height:152px; border-radius:14px; display:block; background:rgba(20,50,60,.55); border:1px solid rgba(255,255,255,.2); }
   #feed { margin-top:8px; font-size:12px; display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
-  #feed div { background:var(--glass); padding:3px 8px; border-radius:8px; white-space:nowrap; animation: fadein .2s; }
-  #feed div.me { outline:1px solid var(--gold); }
-  #bars { position:absolute; left:50%; bottom:max(14px, env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(380px, 52vw); padding:9px 12px; display:grid; gap:6px; }
+  #feed div { background:var(--glass); padding:3px 8px; border-radius:8px; white-space:nowrap; animation:fadein .2s; } #feed div.me { outline:1px solid var(--gold); }
+  #bars { position:absolute; left:50%; bottom:max(14px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(380px,52vw); padding:9px 12px; display:grid; gap:6px; }
   .bar { position:relative; height:16px; border-radius:9px; background:rgba(0,0,0,.45); overflow:hidden; }
   .bar i { position:absolute; inset:0 auto 0 0; width:100%; border-radius:9px; transition:width .08s linear; }
   #hpFill { background:linear-gradient(90deg,#e9524a,#5fe070); } #fuelFill { background:linear-gradient(90deg,#ff8a1f,#ffd34a); }
   .bar b { position:absolute; left:8px; top:0; line-height:16px; font-size:11px; letter-spacing:.5px; text-shadow:0 1px 2px #000; }
   .bar em { position:absolute; right:8px; top:0; line-height:16px; font-size:11px; font-style:normal; font-weight:700; text-shadow:0 1px 2px #000; }
-  #gren { position:absolute; right:max(14px, env(safe-area-inset-right)); bottom:max(14px, env(safe-area-inset-bottom)); padding:8px 12px; font-size:15px; font-weight:700; }
+  #gren { position:absolute; right:max(14px,env(safe-area-inset-right)); bottom:max(14px,env(safe-area-inset-bottom)); padding:8px 12px; font-size:15px; font-weight:700; }
   #gren span { opacity:.55; } #gren span.cur { opacity:1; color:var(--gold); }
-  #hint { position:absolute; left:max(12px, env(safe-area-inset-left)); bottom:12px; font-size:12px; opacity:.85; padding:8px 10px; line-height:1.55; }
+  #hint { position:absolute; left:max(12px,env(safe-area-inset-left)); bottom:12px; font-size:12px; opacity:.85; padding:8px 10px; line-height:1.6; }
   #hint kbd { background:rgba(255,255,255,.18); border-radius:5px; padding:0 5px; }
-  #msg { position:absolute; left:0; right:0; top:22%; text-align:center; pointer-events:none; }
-  #msg div { display:inline-block; font-size:clamp(26px,5vw,48px); font-weight:900; color:var(--gold); text-shadow:0 3px 0 #7a3b1d, 0 0 18px rgba(0,0,0,.5); animation: pop 1.6s forwards; }
+  #msg { position:absolute; left:0; right:0; top:22%; text-align:center; }
+  #msg div { display:inline-block; font-size:clamp(26px,5vw,48px); font-weight:900; color:var(--gold); text-shadow:0 3px 0 #7a3b1d,0 0 18px rgba(0,0,0,.5); animation:pop 1.6s forwards; }
   #msg small { display:block; font-size:clamp(13px,2vw,18px); color:#fff; font-weight:700; text-shadow:0 2px 4px #000; }
-  #dmg { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 45%, rgba(255,0,0,.55)); opacity:0; transition:opacity .35s; }
-  #toast { position:absolute; left:50%; bottom:24%; transform:translateX(-50%); font-weight:700; font-size:15px; text-shadow:0 2px 4px #000; }
+  #dmg { position:absolute; inset:0; background:radial-gradient(ellipse at center,transparent 45%,rgba(255,0,0,.55)); opacity:0; transition:opacity .35s; }
+  #toast { position:absolute; left:50%; bottom:24%; transform:translateX(-50%); font-weight:700; font-size:15px; text-shadow:0 2px 4px #000; white-space:nowrap; }
+  #tags .tag { position:absolute; transform:translate(-50%,-100%); text-align:center; font-size:12px; font-weight:700; text-shadow:0 1px 3px #000; white-space:nowrap; }
+  #tags .tag i { display:block; width:54px; height:5px; margin:2px auto 0; background:rgba(0,0,0,.6); border-radius:3px; overflow:hidden; } #tags .tag i b { display:block; height:100%; background:#e9524a; }
   @keyframes pop { 0%{transform:scale(.4);opacity:0} 12%{transform:scale(1.15);opacity:1} 25%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0;transform:translateY(-12px)} }
   @keyframes fadein { from{opacity:0;transform:translateX(10px)} to{opacity:1;transform:none} }
 
-  /* screens */
-  .screen { position:fixed; inset:0; display:grid; place-items:center; background:radial-gradient(ellipse at 50% 30%, rgba(40,90,60,.55), rgba(8,20,16,.92)); z-index:10; padding:16px; overflow:auto; }
-  .card { width:min(640px,100%); padding:22px 24px; text-align:center; }
-  h1 { margin:0; font-size:clamp(34px,7vw,56px); letter-spacing:2px; color:var(--gold); text-shadow:0 4px 0 #7a3b1d; }
-  .ml { font-size:20px; opacity:.9; margin:2px 0 14px; }
+  /* ---------- screens ---------- */
+  .screen { position:fixed; inset:0; display:grid; place-items:center; background:linear-gradient(rgba(6,18,14,.30),rgba(6,18,14,.78)); z-index:10; padding:14px; overflow:auto; }
+  .card { width:min(640px,100%); padding:20px 24px; text-align:center; margin:auto; }
+  .card.wide { width:min(860px,100%); }
+  h1 { margin:0; font-size:clamp(34px,7vw,60px); letter-spacing:2px; color:var(--gold); text-shadow:0 4px 0 #7a3b1d; line-height:1.05; }
+  h2 { margin:0 0 10px; font-size:26px; color:var(--gold); text-shadow:0 2px 0 #7a3b1d; }
+  .ml { font-size:19px; opacity:.92; margin:4px 0 16px; }
+  .col { display:flex; flex-direction:column; gap:12px; align-items:center; margin:14px 0 6px; }
   .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:10px 0; align-items:center; }
-  .row label { font-size:13px; opacity:.8; margin-right:4px; }
-  button { font:inherit; color:inherit; cursor:pointer; }
+  .row > label, .lbl { font-size:13px; opacity:.8; min-width:64px; text-align:right; margin-right:4px; }
   .chip { padding:8px 14px; border-radius:999px; border:2px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); font-weight:700; }
   .chip.on { border-color:var(--gold); background:rgba(255,210,90,.22); }
-  .sw { width:34px; height:34px; border-radius:50%; border:3px solid rgba(255,255,255,.3); padding:0; }
-  .sw.on { border-color:#fff; transform:scale(1.12); }
-  .big { margin-top:10px; padding:14px 34px; font-size:22px; font-weight:900; border:0; border-radius:14px; color:#3a1c08; background:linear-gradient(#ffe27a,#ffb52e); box-shadow:0 5px 0 #a8641a; }
+  .chip:disabled { opacity:.5; cursor:default; }
+  .sw { width:32px; height:32px; border-radius:50%; border:3px solid rgba(255,255,255,.3); padding:0; }
+  .sw.on { border-color:#fff; transform:scale(1.15); }
+  .big { padding:13px 30px; font-size:20px; font-weight:900; border:0; border-radius:14px; color:#3a1c08; background:linear-gradient(#ffe27a,#ffb52e); box-shadow:0 5px 0 #a8641a; min-width:min(300px,86vw); }
   .big:active { transform:translateY(3px); box-shadow:0 2px 0 #a8641a; }
-  .keys { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; text-align:left; font-size:13px; margin:14px auto 0; width:fit-content; opacity:.92; }
+  .big.green { color:#07240f; background:linear-gradient(#a8f0b0,#4cc566); box-shadow:0 5px 0 #23703a; }
+  .big.blue { color:#06223a; background:linear-gradient(#a6dcff,#56a9e8); box-shadow:0 5px 0 #226aa0; }
+  .big.plain { color:#fff; background:linear-gradient(#556a60,#3a4c44); box-shadow:0 5px 0 #26332d; }
+  .big.small { min-width:0; font-size:16px; padding:10px 22px; }
+  .back { margin-top:10px; background:none; border:0; text-decoration:underline; opacity:.8; font-size:14px; }
+  .err { color:#ffb0a8; font-size:14px; min-height:20px; margin-top:6px; }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; text-align:left; font-size:14px; margin:10px auto; width:fit-content; }
   .keys b { color:var(--gold); }
   table { width:100%; border-collapse:collapse; margin:10px 0; font-size:15px; }
   th, td { padding:6px 8px; text-align:left; } th { opacity:.65; font-size:12px; } tr.you { background:rgba(255,210,90,.22); font-weight:800; }
-  #muteBtn { position:fixed; right:max(12px, env(safe-area-inset-right)); bottom:calc(max(14px, env(safe-area-inset-bottom)) + 58px); z-index:5; width:40px; height:40px; border-radius:50%; border:1px solid rgba(255,255,255,.2); background:var(--glass); font-size:18px; pointer-events:auto; }
 
-  /* touch controls */
+  .codebox { font-size:56px; font-weight:900; letter-spacing:12px; color:var(--gold); padding-left:12px; text-shadow:0 3px 0 #7a3b1d; }
+  .plist { display:grid; gap:6px; margin:10px 0; text-align:left; }
+  .plist .p { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:10px; background:rgba(255,255,255,.08); }
+  .plist .dot { width:16px; height:16px; border-radius:50%; border:2px solid rgba(255,255,255,.6); }
+  .plist .p small { opacity:.65; margin-left:auto; }
+  .rooms { display:grid; gap:6px; margin:8px 0; max-height:150px; overflow:auto; }
+  .rooms button { text-align:left; padding:9px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.08); }
+  #codeInput { font-size:34px; letter-spacing:10px; text-align:center; width:min(260px,70vw); text-transform:uppercase; font-weight:900; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:center; }
+  @media (max-width:700px) { .two { grid-template-columns:1fr; } }
+  #pvCanvas { width:100%; max-width:300px; height:auto; aspect-ratio:300/360; border-radius:16px; background:radial-gradient(ellipse at 50% 90%,rgba(120,220,140,.4),rgba(20,40,34,.5)); touch-action:none; cursor:grab; }
+  #cName { font-size:26px; font-weight:900; color:var(--gold); } #cTag { opacity:.85; margin-bottom:6px; }
+  .arrow { width:44px; height:44px; border-radius:50%; border:2px solid rgba(255,255,255,.3); background:rgba(255,255,255,.1); font-size:20px; font-weight:900; }
+  #muteBtn { position:fixed; right:max(12px,env(safe-area-inset-right)); bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px); z-index:11; width:40px; height:40px; border-radius:50%; border:1px solid rgba(255,255,255,.2); background:var(--glass); font-size:18px; }
+
+  /* ---------- touch ---------- */
   #touch { position:fixed; inset:0; pointer-events:none; z-index:4; }
   #touch > * { pointer-events:auto; touch-action:none; }
-  #joy { position:absolute; left:max(22px, env(safe-area-inset-left)); bottom:26px; width:140px; height:140px; border-radius:50%; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.3); }
+  #joy { position:absolute; left:max(22px,env(safe-area-inset-left)); bottom:26px; width:140px; height:140px; border-radius:50%; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.3); }
   #joyKnob { position:absolute; left:50%; top:50%; width:62px; height:62px; margin:-31px 0 0 -31px; border-radius:50%; background:rgba(255,255,255,.45); }
-  #look { position:absolute; right:0; top:0; width:55%; height:100%; pointer-events:auto; }
+  #look { position:absolute; right:0; top:0; width:55%; height:100%; }
   .tb { position:absolute; border-radius:50%; border:3px solid rgba(255,255,255,.55); background:rgba(40,40,40,.45); display:grid; place-items:center; font-weight:800; font-size:13px; text-align:center; line-height:1.1; }
-  .tb:active, .tb.down { background:rgba(255,160,40,.65); }
-  #bFire { right:max(24px, env(safe-area-inset-right)); bottom:40px; width:96px; height:96px; background:rgba(255,120,20,.7); border-color:#ffd9a0; font-size:15px; }
-  #bJump { right:max(132px, calc(env(safe-area-inset-right) + 120px)); bottom:30px; width:74px; height:74px; }
-  #bReload { right:max(26px, env(safe-area-inset-right)); bottom:152px; width:56px; height:56px; }
-  #bGren { right:max(96px, calc(env(safe-area-inset-right) + 84px)); bottom:130px; width:60px; height:60px; }
-  #bSwitch { right:max(168px, calc(env(safe-area-inset-right) + 156px)); bottom:112px; width:56px; height:56px; }
-  #bPause { right:50%; margin-right:-130px; top:8px; width:40px; height:40px; font-size:16px; }
+  .tb.down { background:rgba(255,160,40,.65); }
+  #bFire { right:max(24px,env(safe-area-inset-right)); bottom:40px; width:96px; height:96px; background:rgba(255,120,20,.7); border-color:#ffd9a0; font-size:15px; }
+  #bJump { right:max(132px,calc(env(safe-area-inset-right) + 120px)); bottom:30px; width:74px; height:74px; }
+  #bReload { right:max(26px,env(safe-area-inset-right)); bottom:152px; width:56px; height:56px; }
+  #bGren { right:max(96px,calc(env(safe-area-inset-right) + 84px)); bottom:130px; width:60px; height:60px; }
+  #bSwitch { right:max(168px,calc(env(safe-area-inset-right) + 156px)); bottom:112px; width:56px; height:56px; }
+  #bPause { left:50%; margin-left:130px; top:8px; width:40px; height:40px; font-size:16px; }
   #rotate { position:fixed; inset:0; z-index:30; background:#10261c; display:none; place-items:center; text-align:center; font-size:20px; padding:30px; }
-  @media (orientation: portrait) { body.is-touch #rotate { display:grid; } }
+  @media (orientation:portrait) { body.is-touch #rotate { display:grid; } }
   body.is-touch #hint { display:none; }
   body.is-touch #wpn { transform:scale(.88); transform-origin:left top; }
-  body.is-touch #bars { bottom:8px; width:min(300px, 36vw); padding:6px 9px; gap:4px; }
+  body.is-touch #bars { bottom:8px; width:min(300px,36vw); padding:6px 9px; gap:4px; }
   body.is-touch #gren { bottom:auto; top:190px; right:12px; padding:5px 9px; font-size:13px; }
   body.is-touch #topr { width:112px; } body.is-touch #mini { width:112px; height:112px; }
   body.is-touch #muteBtn { bottom:auto; top:12px; right:140px; }
+  body:not(.is-touch) #touch { display:none; }
 </style>
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
-  }
-}
-</script>
 </head>
 <body>
 <div id="game"></div>
 
 <div id="hud" class="hidden">
+  <div id="tags"></div>
   <div id="crosshair"></div>
   <div id="wpn" class="panel"><div id="wName">Water Blaster</div><div id="wAmmo">30 <small>/ 90</small></div><div id="wSlots"></div></div>
   <div id="topc" class="panel"><div id="timer">3:00</div><div id="scoreTxt">KOs 0 · Rank 1</div></div>
+  <div id="netinfo"></div>
   <div id="topr"><canvas id="mini" width="152" height="152"></canvas><div id="feed"></div></div>
   <div id="bars" class="panel">
     <div class="bar"><i id="hpFill"></i><b>HEALTH</b><em id="hpNum">100</em></div>
@@ -123,8 +145,8 @@
   <div id="gren" class="panel"><span id="gBomb" class="cur">🥥 ×2</span> &nbsp; <span id="gSmoke">🏺 ×1</span> &nbsp; <small>G · T</small></div>
   <div id="hint" class="panel">
     <kbd>WASD</kbd> move &nbsp; <kbd>Space</kbd> jump / hold = jetpack<br>
-    <kbd>Click</kbd> fire &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>1-3</kbd>/<kbd>Q</kbd> weapon<br>
-    <kbd>G</kbd> hold &amp; release = grenade &nbsp; <kbd>T</kbd> grenade type &nbsp; <kbd>M</kbd> mute
+    <kbd>Click</kbd> fire &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>1-3</kbd> / <kbd>Q</kbd> weapon<br>
+    <kbd>G</kbd> hold &amp; release = grenade &nbsp; <kbd>T</kbd> type &nbsp; <kbd>M</kbd> mute
   </div>
   <div id="msg"></div>
   <div id="toast"></div>
@@ -143,74 +165,117 @@
   <div class="tb" id="bPause">II</div>
 </div>
 
-<div id="menu" class="screen">
-  <div class="card panel">
-    <h1>PARAMBU WARS</h1>
-    <div class="ml">പറമ്പ് വാർസ് · jetpack battle over the Kerala islands</div>
-    <div class="row"><label>Name</label>
-      <input id="usernameInput" placeholder="Player Name" maxlength="14" style="padding:7px 12px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font-size:15px;font-weight:700;text-align:center;width:180px">
-    </div>
-    <div class="row"><label>Mode</label>
-      <button class="chip on" data-mode="ffa">Free-For-All</button>
-      <button class="chip" data-mode="1v1">1v1</button>
-      <button class="chip" data-mode="team">Team Mode</button>
-    </div>
-    <div class="row"><label>Bots</label>
-      <button class="chip on" id="botsToggleBtn">Bots: ON</button>
-      <label style="margin-left:8px">Count</label>
-      <input id="botCountInput" type="range" min="1" max="8" value="6" style="width:90px">
-      <b id="botCountVal">6</b>
-    </div>
-    <div class="row"><label>Shirt</label>
-      <button class="sw on" data-color="0x2d6cdf" style="background:#2d6cdf"></button><button class="sw" data-color="0xe0b020" style="background:#e0b020"></button>
-      <button class="sw" data-color="0x2faa5a" style="background:#2faa5a"></button><button class="sw" data-color="0xd23f7a" style="background:#d23f7a"></button>
-      <button class="sw" data-color="0x7a4be0" style="background:#7a4be0"></button></div>
-    <div class="row">
-      <button class="big" id="startBtn">START MATCH</button>
-      <button class="big" id="mpBtn" style="background:linear-gradient(#7dd3fc,#0284c7);color:#fff;box-shadow:0 5px 0 #075985">MULTIPLAYER</button>
-    </div>
-    <div class="row" style="font-size:13px;opacity:.85">3-minute free-for-all · most KOs wins · best: <b id="best">0</b></div>
-    <div class="keys" id="keysList">
-      <b>WASD</b><span>move</span><b>Mouse</b><span>aim &amp; fire</span><b>Space</b><span>jump, hold in air for jetpack</span>
-      <b>G / T</b><span>throw grenade / change type</span><b>R, 1-3, Q</b><span>reload, weapons</span>
-      <b>Esc</b><span>pause</span>
-    </div>
+<!-- MAIN MENU -->
+<div id="s-main" class="screen"><div class="card panel">
+  <h1>PARAMBU WARS</h1>
+  <div class="ml">പറമ്പ് വാർസ് · jetpack battles over the Kerala islands</div>
+  <div class="col">
+    <button class="big" id="btnSolo">PLAY SOLO</button>
+    <button class="big green" id="btnCreate">CREATE ROOM</button>
+    <button class="big blue" id="btnJoin">JOIN ROOM</button>
+    <button class="big plain" id="btnCustom">CUSTOMISE</button>
+    <button class="back" id="btnHow">How to play</button>
   </div>
-</div>
-
-<div id="mpScreen" class="screen hidden"><div class="card panel">
-  <h1 style="font-size:38px">MULTIPLAYER ROOM</h1>
-  <div id="mpLobby">
-    <div class="row">
-      <button class="big" id="createRoomBtn" style="margin:0;font-size:18px;padding:12px 22px">CREATE ROOM</button>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <input id="roomCodeInput" placeholder="Room Code (e.g. KRLA)" maxlength="6" style="padding:10px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font-size:16px;text-transform:uppercase;width:190px;text-align:center">
-      <button class="chip on" id="joinRoomBtn" style="padding:10px 18px">JOIN</button>
-    </div>
-    <div id="mpError" style="color:#ff5a4a;font-size:13px;min-height:18px;margin-top:6px"></div>
-  </div>
-  <div id="mpRoomInfo" class="hidden">
-    <div class="ml">Room Code: <b id="mpCodeDisplay" style="color:#ffd25a;font-size:26px">----</b></div>
-    <div class="row">Players in room: <b id="mpPlayerCount">1</b></div>
-    <div id="mpWaitMsg" class="row" style="opacity:.85">Waiting for room admin to start...</div>
-    <button class="big hidden" id="mpStartBtn">START GAME</button>
-  </div>
-  <div class="row" style="margin-top:14px"><button class="chip" id="mpBackBtn">BACK</button></div>
+  <div style="font-size:13px;opacity:.8">Playing as <b id="mainWho">Appu</b> · best score <b id="best">0</b></div>
+  <div class="err" id="mainErr"></div>
 </div></div>
 
-<div id="pause" class="screen hidden"><div class="card panel"><h1 style="font-size:40px">PAUSED</h1><button class="big" id="resumeBtn">RESUME</button></div></div>
+<!-- SOLO SETUP -->
+<div id="s-solo" class="screen hidden"><div class="card panel">
+  <h2>Solo match</h2>
+  <div class="row"><span class="lbl">Map</span><span data-group="soloMap"></span></div>
+  <div class="row"><span class="lbl">Bots</span><span data-group="soloBots"></span></div>
+  <div class="row"><span class="lbl">Time</span><span data-group="soloTime"></span></div>
+  <div class="row"><span class="lbl">Bots skill</span><span data-group="soloDiff"></span></div>
+  <button class="big" id="btnSoloStart" style="margin-top:12px">START MATCH</button><br>
+  <button class="back" data-back>← Back</button>
+</div></div>
 
-<div id="end" class="screen hidden"><div class="card panel">
-  <h1 style="font-size:42px" id="endTitle">MATCH OVER</h1><div class="ml" id="endSub"></div>
-  <table id="endTable"></table>
-  <div class="row"><button class="big" id="againBtn" style="margin:0">PLAY AGAIN</button>
-  <button class="chip" id="shareBtn" style="padding:14px 18px">Share on WhatsApp</button></div>
+<!-- JOIN -->
+<div id="s-join" class="screen hidden"><div class="card panel">
+  <h2>Join a room</h2>
+  <div style="opacity:.8;font-size:14px;margin-bottom:8px">Enter the 4-letter room code from your friend</div>
+  <input type="text" id="codeInput" maxlength="4" placeholder="ABCD" autocomplete="off" spellcheck="false"><br>
+  <button class="big green" id="btnJoinGo" style="margin-top:12px">JOIN</button>
+  <div class="err" id="joinErr"></div>
+  <div style="font-size:13px;opacity:.7;margin-top:8px">Open rooms <button class="chip" id="btnRefresh" style="padding:3px 10px;font-size:12px">refresh</button></div>
+  <div class="rooms" id="roomsList"><small style="opacity:.6">No open rooms found.</small></div>
+  <details style="font-size:13px;opacity:.85;margin-top:6px"><summary>Server address</summary>
+    <input type="text" id="serverInput" style="width:min(320px,90%);margin-top:6px" spellcheck="false"></details>
+  <button class="back" data-back>← Back</button>
+</div></div>
+
+<!-- LOBBY -->
+<div id="s-lobby" class="screen hidden"><div class="card panel wide">
+  <div style="opacity:.8;font-size:14px">ROOM CODE</div>
+  <div class="codebox" id="lobbyCode">----</div>
+  <button class="chip" id="btnCopy">Copy invite link</button>
+  <div class="two" style="align-items:start;margin-top:12px">
+    <div><div class="lbl" style="text-align:left;margin-bottom:4px">Players (<span id="lobbyCount">1</span>/8)</div><div class="plist" id="lobbyPlayers"></div></div>
+    <div>
+      <div class="row"><span class="lbl">Map</span><span data-group="lbMap"></span></div>
+      <div class="row"><span class="lbl">Bots</span><span data-group="lbBots"></span></div>
+      <div class="row"><span class="lbl">Time</span><span data-group="lbTime"></span></div>
+      <div class="row"><span class="lbl">Bots skill</span><span data-group="lbDiff"></span></div>
+      <div class="row"><button class="chip" id="btnLobbyCustom">Customise my character</button></div>
+    </div>
+  </div>
+  <div class="err" id="lobbyMsg"></div>
+  <div class="row"><button class="big" id="btnStart">START MATCH</button></div>
+  <button class="back" id="btnLeave">Leave room</button>
+</div></div>
+
+<!-- CUSTOMISE -->
+<div id="s-custom" class="screen hidden"><div class="card panel wide">
+  <h2>Customise your fighter</h2>
+  <div class="two">
+    <div><canvas id="pvCanvas" width="300" height="360"></canvas><div style="font-size:12px;opacity:.7">Drag to spin · click to change weapon</div></div>
+    <div>
+      <div class="row"><button class="arrow" id="cPrev">‹</button><div style="min-width:200px"><div id="cName">Appu</div><div id="cTag"></div><small id="cIdx" style="opacity:.6"></small></div><button class="arrow" id="cNext">›</button></div>
+      <div class="row"><span class="lbl">Shirt</span><span id="shirtSw"></span></div>
+      <div class="row"><span class="lbl">Mundu / pants</span><span id="bottomSw"></span></div>
+      <div class="row"><span class="lbl">Name</span><input type="text" id="nameInput" maxlength="14" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><button class="chip" id="btnResetColors">Reset colours</button> <button class="chip" id="btnRandom">Random</button></div>
+    </div>
+  </div>
+  <button class="big green" id="btnCustomDone" style="margin-top:8px">SAVE</button>
+</div></div>
+
+<!-- HOW TO PLAY -->
+<div id="s-how" class="screen hidden"><div class="card panel">
+  <h2>How to play</h2>
+  <div style="opacity:.9;font-size:14px;margin-bottom:4px">Free-for-all on floating Kerala islands. Most KOs when the clock ends wins.</div>
+  <div class="keys">
+    <b>W A S D</b><span>move</span><b>Mouse</b><span>aim · click to fire</span><b>Space</b><span>jump · hold in the air for the jetpack</span>
+    <b>R</b><span>reload</span><b>1 2 3 / Q</b><span>weapons (find the 🥥 and 🧨 crates)</span>
+    <b>G</b><span>hold to aim a grenade, release to throw</span><b>T</b><span>coconut bomb ↔ smoke pot</span>
+    <b>Esc</b><span>pause</span><b>M</b><span>mute</span>
+  </div>
+  <div style="font-size:13px;opacity:.85">On a phone: left stick moves, drag the right side to aim, use the buttons for fire, jet, reload, grenade and weapon.</div>
+  <div style="font-size:13px;opacity:.85;margin-top:8px">Pick up ☕ health, ⛽ fuel, 📦 ammo, 🥥 grenades and weapon crates around the islands.</div>
+  <button class="back" data-back>← Back</button>
+</div></div>
+
+<!-- PAUSE -->
+<div id="s-pause" class="screen hidden"><div class="card panel">
+  <h2 style="font-size:36px">PAUSED</h2>
+  <div id="pauseNote" style="opacity:.8;font-size:13px;margin-bottom:8px"></div>
+  <div class="col"><button class="big" id="btnResume">RESUME</button><button class="big plain small" id="btnQuit">LEAVE MATCH</button></div>
+</div></div>
+
+<!-- RESULTS -->
+<div id="s-results" class="screen hidden"><div class="card panel">
+  <h1 style="font-size:44px" id="resTitle">MATCH OVER</h1><div class="ml" id="resSub"></div>
+  <table id="resTable"></table>
+  <div class="row"><button class="big small" id="btnAgain">PLAY AGAIN</button><button class="chip" id="btnShare" style="padding:12px 16px">Share on WhatsApp</button></div>
+  <button class="back" id="btnMenu">Main menu</button>
 </div></div>
 
 <div id="rotate"><div>↻<br>Please rotate your phone<br>to landscape</div></div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script type="module" src="src/main.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="game.js"></script>
 </body>
 </html>

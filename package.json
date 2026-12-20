@@ -1,0 +1,9 @@
+{
+  "name": "parambu-wars",
+  "version": "1.0.0",
+  "description": "Parambu Wars - multiplayer jetpack shooter over Kerala islands (Three.js, no game engine)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "license": "MIT",
+  "dependencies": { "ws": "^8.18.0" }
+}
